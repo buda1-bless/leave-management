@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Leave Management System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<h1>Employee Leave Management System</h1>
+
+<div class="container">
+
+    <h2>Add Employee</h2>
+
+    <input type="text" id="name" placeholder="Employee Name">
+    <input type="date" id="hireDate">
+    <button onclick="addEmployee()">Add Employee</button>
+
+    <h2>Search</h2>
+
+    <input type="text" id="search" placeholder="Search employee"
+           onkeyup="searchEmployee()">
+
+    <h2>Leave Request</h2>
+
+    <select id="employeeSelect"></select>
+
+    <select id="leaveType">
+        <option value="annual">Annual Leave</option>
+        <option value="sick">Sick Leave</option>
+        <option value="family">Family Responsibility</option>
+    </select>
+
+    <input type="number" id="leaveDays"
+           placeholder="Days">
+
+    <button onclick="requestLeave()">
+        Request Leave
+    </button>
+
+    <h2>Monthly Annual Leave</h2>
+
+    <button onclick="calculateMonthlyLeave()">
+        Add Monthly Leave
+    </button>
+
+    <h2>Pending Requests</h2>
+
+    <div id="requests"></div>
+
+    <h2>Employees</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Hire Date</th>
+                <th>Available Annual Leave</th>
+                <th>Sick</th>
+                <th>Family</th>
+            </tr>
+        </thead>
+
+        <tbody id="employeeTable"></tbody>
+
+    </table>
+
+    <h2>Leave History</h2>
+
+    <div id="history"></div>
+
+</div>
+
+
+
+</body>
+</html>
+<script>
+    let employees =
+    JSON.parse(localStorage.getItem("employees")) || [];
+    const employeeData = `
+        Constance Mathata,01/09/2021
+        Ronewa Tshikwela,01/09/2018
+        Thabang Mokoena,01/09/2021
+        Johannes Mashamaite,01/10/2023
+        William Choshi,23/10/2023
+        Tshiamo Mosala,01/07/2024
+        Ntsetselelo Vuyeka,01/02/2026
+        Matlou Mahlomol Gift,05/08/2024
+        Lungile Mahlangu,01/11/2024
+        Beauty Thabang Mabela,01/04/2025
+        Tumelo Maoto,22/01/2026
+        Mashabane Tshepo,02/03/2026
+        Bonginkosi Zama,02/03/2026
+        Sithuu Mphoyang,04/05/2026
+        BOITUMELO MOSAKO,01/07/2021
+        DINEO MOHLALA,01/03/2022
+        Rapelang Moila,01/03/2023
+        Ponego Senong,01/10/2022
+        Charity Singo,01/03/2024
+        `;
+
+    let employeeId =
+        employees.length > 0
+            ? employees[employees.length - 1].id + 1
+            : 1;
+
+    function saveData() {
+        localStorage.setItem(
+            "employees",
+            JSON.stringify(employees)
+        );
+    }
+    function importEmployees() {
+
+        if (localStorage.getItem("employees")) {
+            return;
+        }
+
+        const lines = employeeData.trim().split("\n");
+
+        lines.forEach((line, index) => {
+
+            const [name, date] = line.split(",");
+
+            employees.push({
+                id: index + 1,
+                name: name.trim(),
+                hireDate: date.trim(),
+
+                annualLeave: 0,
+                sickLeave: 10,
+                familyLeave: 3,
+
+                transactions: [],
+                requests: []
+            });
+        });
+
+        employeeId = employees.length + 1;
+
+        saveData();
+    }
+
+    function addEmployee() {
+
+        let name =
+            document.getElementById("name").value;
+
+        let hireDate =
+            document.getElementById("hireDate").value;
+
+        if (name === "" || hireDate === "") {
+            alert("Complete all fields.");
+            return;
+        }
+
+        employees.push({
+            id: employeeId++,
+            name: name,
+            hireDate: hireDate,
+
+            annualLeave: 0,
+            sickLeave: 10,
+            familyLeave: 3,
+
+            transactions: [],
+
+            requests: []
+        });
+
+        saveData();
+
+        displayEmployees();
+        updateDropdown();
+    }
+
+
+    function requestLeave() {
+
+        let id =
+            parseInt(
+                document.getElementById(
+                    "employeeSelect"
+                ).value
+            );
+
+        let type =
+            document.getElementById(
+                "leaveType"
+            ).value;
+
+        let days =
+            parseFloat(
+                document.getElementById(
+                    "leaveDays"
+                ).value
+            );
+
+        let employee =
+            employees.find(emp => emp.id === id);
+
+        employee.requests.push({
+            leaveType: type,
+            days: days,
+            status: "Pending"
+        });
+
+        saveData();
+
+        displayRequests();
+    }
+
+    function approveLeave(empId, index) {
+
+        let employee =
+            employees.find(emp => emp.id === empId);
+
+        let request =
+            employee.requests[index];
+
+        if (
+            request.leaveType === "annual" &&
+            request.days <= employee.annualLeave
+        ) {
+            employee.annualLeave -= request.days;
+        }
+
+        if (
+            request.leaveType === "sick" &&
+            request.days <= employee.sickLeave
+        ) {
+            employee.sickLeave -= request.days;
+        }
+
+        if (
+            request.leaveType === "family" &&
+            request.days <= employee.familyLeave
+        ) {
+            employee.familyLeave -= request.days;
+        }
+
+        request.status = "Approved";
+
+        employee.transactions.push({
+            type:
+                request.leaveType + " leave",
+            days: -request.days,
+            date: new Date().toLocaleDateString()
+        });
+
+        saveData();
+
+        displayEmployees();
+        displayRequests();
+        displayHistory();
+    }
+
+    function rejectLeave(empId, index) {
+
+        let employee =
+            employees.find(emp => emp.id === empId);
+
+        employee.requests[index].status =
+            "Rejected";
+
+        saveData();
+
+        displayRequests();
+    }
+
+    function calculateAvailableLeave(employee) {
+
+        let startDate;
+
+        if (employee.hireDate.includes("/")) {
+
+            const parts = employee.hireDate.split("/");
+
+            startDate = new Date(
+                parts[2],
+                parts[1] - 1,
+                parts[0]
+            );
+
+        } else {
+
+            startDate = new Date(employee.hireDate);
+        }
+
+        const today = new Date();
+
+        let monthsWorked =
+            (today.getFullYear() - startDate.getFullYear()) * 12 +
+            (today.getMonth() - startDate.getMonth());
+
+        if (today.getDate() < startDate.getDate()) {
+            monthsWorked--;
+        }
+
+        if (monthsWorked < 0) monthsWorked = 0;
+
+        const accruedLeave = monthsWorked * 1.25;
+
+        let annualTaken = 0;
+
+        employee.transactions.forEach(t => {
+
+            if (t.type === "annual leave") {
+                annualTaken += Math.abs(t.days);
+            }
+
+        });
+
+        return (accruedLeave - annualTaken).toFixed(2);
+    }
+
+    function displayEmployees(list = employees) {
+
+        let table =
+            document.getElementById("employeeTable");
+
+        table.innerHTML = "";
+
+        list.forEach(emp => {
+
+            table.innerHTML += `
+            <tr>
+                <td>${emp.id}</td>
+                <td>${emp.name}</td>
+                <td>${emp.hireDate}</td>
+                <td>${calculateAvailableLeave(emp)}</td>
+                <td>${emp.sickLeave}</td>
+                <td>${emp.familyLeave}</td>
+            </tr>
+            `;
+        });
+    }
+
+    function updateDropdown() {
+
+        let dropdown =
+            document.getElementById(
+                "employeeSelect"
+            );
+
+        dropdown.innerHTML = "";
+
+        employees.forEach(emp => {
+
+            dropdown.innerHTML += `
+            <option value="${emp.id}">
+                ${emp.name}
+            </option>
+            `;
+        });
+    }
+
+    function displayRequests() {
+
+        let div =
+            document.getElementById(
+                "requests"
+            );
+
+        div.innerHTML = "";
+
+        employees.forEach(emp => {
+
+            emp.requests.forEach((req, index) => {
+
+                if (req.status === "Pending") {
+
+                    div.innerHTML += `
+                    <div class="request">
+                        ${emp.name}
+                        -
+                        ${req.days} days
+                        (${req.leaveType})
+
+                        <button
+                        class="approve"
+                        onclick="approveLeave(${emp.id},${index})">
+                        Approve
+                        </button>
+
+                        <button
+                        class="reject"
+                        onclick="rejectLeave(${emp.id},${index})">
+                        Reject
+                        </button>
+                    </div>
+                    `;
+                }
+            });
+        });
+    }
+
+    function displayHistory() {
+
+        let history =
+            document.getElementById(
+                "history"
+            );
+
+            history.innerHTML = "";
+
+            employees.forEach(emp => {
+
+                emp.transactions.forEach(t => {
+
+                history.innerHTML += `
+                <p>
+                ${emp.name}
+                :
+                ${t.type}
+                (${t.days})
+                -
+                ${t.date}
+                </p>
+                `;
+            });
+        });
+    }
+
+    function searchEmployee() {
+
+        let search =
+            document.getElementById(
+                "search"
+            ).value.toLowerCase();
+
+        let filtered =
+            employees.filter(emp =>
+                emp.name
+                .toLowerCase()
+                .includes(search)
+            );
+
+        displayEmployees(filtered);
+    }
+    importEmployees();
+    displayEmployees();
+    updateDropdown();
+    displayRequests();
+    displayHistory();
+</script>
+
